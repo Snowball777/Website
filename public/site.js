@@ -6,11 +6,15 @@ let headerFrame = 0;
 function updateHeader() {
   headerFrame = 0;
   stickyHeader?.classList.toggle('is-scrolled',scrollY > 25);
+  const distance = document.documentElement.scrollHeight - innerHeight;
+  const progress = distance > 0 ? Math.min(1,Math.max(0,scrollY/distance)) : 0;
+  document.querySelector('.scroll-progress').style.transform = `scaleX(${progress})`;
 }
 addEventListener('scroll',() => {
   if (!headerFrame) headerFrame = requestAnimationFrame(updateHeader);
 },{passive:true});
 updateHeader();
+addEventListener('resize',updateHeader,{passive:true});
 
 const desktopToggles = [...document.querySelectorAll('.reference-nav-toggle')];
 function toggleDesktopMenu(button,open) {
@@ -280,7 +284,6 @@ if (form) {
   const confirmation = document.querySelector('.enquiry-confirmation');
   const confirmationTitle = confirmation.querySelector('[data-confirmation-title]');
   const confirmationText = confirmation.querySelector('[data-confirmation-message]');
-  const draft = confirmation.querySelector('.email-draft');
   const submit = form.querySelector('button[type=submit]');
   const subject = form.elements.namedItem('subject');
   const industry = form.elements.namedItem('industry');
@@ -415,13 +418,9 @@ if (form) {
         body:new URLSearchParams(data)
       });
       const result = await response.json();
-      if (response.ok && ['draft','sent'].includes(result.mode)) {
-        confirmationTitle.textContent = result.mode === 'draft' ? 'Enquiry prepared.' : 'Thank you.';
-        confirmationText.textContent = result.mode === 'draft'
-          ? 'Your draft is ready to open in your email app. No email was sent.'
-          : 'Your enquiry has been received. A member of the BLTES Group team will be in touch to discuss your requirements.';
-        draft.hidden = result.mode !== 'draft';
-        if (!draft.hidden) draft.href = result.draft;
+      if (response.ok && result.mode === 'received') {
+        confirmationTitle.textContent = 'Thank you.';
+        confirmationText.textContent = 'Your enquiry has been received. A member of the BLTES Group team will be in touch to discuss your requirements.';
         form.hidden = true;
         confirmation.hidden = false;
         confirmation.scrollIntoView({block:'start',behavior:'instant'});
@@ -432,7 +431,7 @@ if (form) {
         report(result.message);
       }
     } catch {
-      report('We could not prepare your message. Please try again.');
+      report('We could not save your enquiry. Please try again.');
     } finally {
       submit.disabled = false;
       form.removeAttribute('aria-busy');
@@ -447,8 +446,6 @@ if (form) {
     updateIndustry();
     tried = false;
     renderErrors({});
-    draft.hidden = true;
-    draft.removeAttribute('href');
     confirmation.hidden = true;
     form.hidden = false;
     form.elements.namedItem('name').focus();

@@ -18,7 +18,13 @@ To regenerate the sheets, run `python scripts/render-valve.py` with Pillow, NumP
 
 ## Run locally
 
-Requires Node.js 22 or newer.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:35238c3bff90d73ac8664c4c9ea9c2dceaa7a46b1c4b62c724678775ca9dc488 -->
+
+Requires Node.js 22.13 or newer for the built-in SQLite database.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ```sh
 npm ci
@@ -33,9 +39,25 @@ Open http://localhost:3000/. Run `npm test` to rebuild and verify page links, as
 
 <!-- coderabbit-ai-generated-section:v1:751d9462e50eeeab85c772ff9b746258f8969a73f92c39f93cdbb901875ca4aa -->
 
-Review mode (`npm run dev`) prepares a draft addressed to `sales@bltes.co.za` and ignores SMTP configuration. It sends nothing. The field rules follow the public Hercules contact form; the local server does not call the Hercules project’s Convex action.
+<!-- coderabbit-ai-generated:v1 -->
 
-<!-- /coderabbit-ai-generated:v1 --> For direct sending, configure the server with both `SMTP_URL` and `CONTACT_FROM` (an address authorised by the SMTP provider), then start the server. The destination is `sales@bltes.co.za`; the visitor’s address is used as the reply-to. Keep SMTP credentials in the hosting environment. Verify the sender and a real delivery before publishing.
+<!-- coderabbit-ai-generated-section:v1:3dd3f62ba3ce47728280e33bfdd03f4e291ba547b4bf227cab2cf00c950a0dfa -->
+
+The contact form saves valid enquiries to an SQLite database. It does not send email. The default database is `.data/enquiries.sqlite`; set `BLTES_DATA_DIR` to a private, persistent directory when hosting the site. Run `npm run enquiries` on the host to view saved enquiries. Access to the directory and this command must be limited to authorised staff.
+
+The form uses the public Hercules field rules with an independently built local backend. Each hosting instance needs access to the same persistent database; files on temporary or serverless storage can disappear. Back up the database and arrange for staff to check it before accepting live enquiries.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 --><!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a6828a3183b86ffc838b60cd688d588659f3f56d1da1c3bf564383c1af43a86a -->
+
+
+
+The website does not send enquiry notifications by email.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Before publishing
 

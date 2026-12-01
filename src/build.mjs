@@ -27,7 +27,7 @@ function document(title,description,slug,body) {
 <title>${escape(title)}</title><meta name="description" content="${escape(description)}"><meta name="theme-color" content="#031119">${indexable && slug !== null ? '' : '<meta name="robots" content="noindex, nofollow">'}
 <link rel="icon" href="/media/favicon.png"><link rel="stylesheet" href="${cache['reference.css']}"><link rel="stylesheet" href="${cache['styles.css']}"><script type="module" src="${cache['site.js']}"></script>
 </head><body><a class="skip-link" href="#main">Skip to content</a>
-<div class="relative isolate flex min-h-screen flex-col overflow-x-clip">${background}${active(header,slug)}${active(mobile,slug)}<main id="main" tabindex="-1" class="flex-1">${body}</main>${active(footer,slug)}</div>
+<div class="scroll-progress" aria-hidden="true"></div><div class="relative isolate flex min-h-screen flex-col overflow-x-clip">${background}${active(header,slug)}${active(mobile,slug)}<main id="main" tabindex="-1" class="flex-1">${body}</main>${active(footer,slug)}</div>
 </body></html>`;
 }
 

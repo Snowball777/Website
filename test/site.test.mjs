@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { createSiteServer } from '../src/server.mjs';
+import { createEnquiryStore } from '../src/enquiry-store.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 async function start(t, options) {
   const server = createSiteServer(options);
@@ -49,64 +54,71 @@ test('each page is addressable with distinct metadata and valid local asset and 
   assert.equal((await fetch(url+'/unknown/')).status,404);
 });
 
-test('preview returns an email draft that includes the enquiry and makes no delivery claim',async t => {
-  const url = await start(t);
-  const response = await submit(url);
-  assert.equal(response.status,200);
-  assert.equal(response.headers.get('cache-control'),'no-store');
-  const result = await response.json();
-  assert.equal(result.mode,'draft');
-  const mail = new URL(result.draft);
-  assert.equal(mail.pathname,'sales@bltes.co.za');
-  assert.equal(mail.searchParams.get('subject'),sample.subject);
-  assert.match(mail.searchParams.get('body'),/Industry: Chemical/);
-  assert.match(mail.searchParams.get('body'),/First line\nSecond line/);
-});
-
-test('configured delivery sends to BLTES with the visitor as reply-to and rejects invalid details',async t => {
-  const delivered = [];
-  const url = await start(t,{
-    from:'site@example.com',
-    transport:{sendMail:async options => { delivered.push(options); return {accepted:[options.to]}; }}
+test('valid enquiries persist across server restarts without sending email',async t => {
+  const directory = await mkdtemp(join(tmpdir(),'bltes-enquiries-'));
+  const path = join(directory,'enquiries.sqlite');
+  t.after(() => rm(directory,{recursive:true,force:true}));
+  async function withServer(fn) {
+    const server = createSiteServer({store:createEnquiryStore(path)});
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    try { return await fn('http://127.0.0.1:'+server.address().port); }
+    finally { await new Promise((resolve,reject) => server.close(error => error ? reject(error) : resolve())); }
+  }
+  await withServer(async url => {
+    const result = await submit(url);
+    assert.equal(result.status,200);
+    assert.equal(result.headers.get('cache-control'),'no-store');
+    assert.deepEqual(await result.json(),{mode:'received',message:'Your enquiry has been received.'});
+    assert.equal((await fetch(url+'/.data/enquiries.sqlite')).status,404);
   });
-  assert.equal((await submit(url,{...sample,email:'not-an-email'})).status,422);
-  assert.equal((await submit(url,{...sample,subject:'Hello\r\nBcc: wrong@example.com'})).status,422);
-  assert.equal((await submit(url,{...sample,message:'é'.repeat(5100)})).status,422);
-  assert.equal((await submit(url,{...sample,message:'é'.repeat(12000)})).status,413);
-  assert.deepEqual(delivered,[]);
-  const response = await submit(url);
-  assert.equal(response.status,200);
-  assert.equal((await response.json()).mode,'sent');
-  assert.equal(delivered[0].from,'site@example.com');
-  assert.equal(delivered[0].to,'sales@bltes.co.za');
-  assert.deepEqual(delivered[0].replyTo,{address:sample.email});
+  await withServer(async url => {
+    const db = new DatabaseSync(path,{readOnly:true});
+    const row = db.prepare('SELECT * FROM enquiries').get();
+    db.close();
+    assert.equal(row.name,sample.name);
+    assert.equal(row.email,sample.email);
+    assert.equal(row.industry,'Chemical');
+    assert.equal(row.message,sample.message);
+    assert.ok(row.received_at);
+  });
 });
 
-test('the contact endpoint enforces the reference form rules and accepts its displayed industry choices',async t => {
-  const url = await start(t);
+test('reference form rules reject invalid details and preserve the phone alias',async t => {
+  const saved = [];
+  const url = await start(t,{store:{save:(values,industry) => saved.push({values,industry}),close(){}}});
   const invalid = await submit(url,{...sample,name:'a',telephone:'letters',email:'invalid',industry:'',subject:'xx',message:'too short'});
   assert.equal(invalid.status,422);
   const {errors} = await invalid.json();
   assert.deepEqual(Object.keys(errors),['name','email','telephone','industry','subject','message']);
   assert.equal(errors.industry,'Please select an industry');
   assert.equal(errors.message,'Please tell us a little more about your requirement');
-  const local = await submit(url,{...sample,industry:'industrial'});
-  assert.equal(local.status,200);
+  assert.equal((await submit(url,{...sample,subject:'Hello\r\nBcc: wrong@example.com'})).status,422);
+  assert.equal((await submit(url,{...sample,message:'é'.repeat(5100)})).status,422);
+  assert.equal((await submit(url,{...sample,message:'é'.repeat(12000)})).status,413);
+  assert.equal(saved.length,0);
   const {telephone,...reference} = sample;
   const response = await submit(url,{...reference,phone:telephone,industry:'Industrial processing',message:'é'.repeat(5000)});
   assert.equal(response.status,200);
-  const draft = new URL((await response.json()).draft);
-  assert.match(draft.searchParams.get('body'),/Industry: Industrial processing/);
-  assert.ok(draft.searchParams.get('body').includes('Telephone: '+telephone));
+  assert.equal(saved[0].industry,'Industrial processing');
+  assert.equal(saved[0].values.telephone,telephone);
 });
 
-test('delivery failures are surfaced without exposing transport details',async t => {
-  const url = await start(t,{from:'site@example.com',transport:{sendMail:async () => {throw new Error('private upstream error');}}});
+test('failed writes never claim the enquiry was received',async t => {
+  const url = await start(t,{store:{save(){throw new Error('private storage error');},close(){}}});
   const response = await submit(url);
-  assert.equal(response.status,502);
+  assert.equal(response.status,503);
   const body = await response.json();
-  assert.match(body.message,/could not be sent/);
-  assert.doesNotMatch(body.message,/private upstream error/);
+  assert.match(body.message,/could not be saved/);
+  assert.doesNotMatch(body.message,/private storage error/);
+});
+
+test('limits repeated submissions and rejects cross-site requests',async t => {
+  const url = await start(t);
+  const crossSite = await fetch(url+'/api/contact',{method:'POST',headers:{'Sec-Fetch-Site':'cross-site',Accept:'application/json'},body:new URLSearchParams(sample)});
+  assert.equal(crossSite.status,403);
+  for (let i=0; i<8; i++) assert.equal((await submit(url)).status,200);
+  assert.equal((await submit(url)).status,429);
 });
 
 test('the home assembly has a static fallback and serves all nine local WebP frame sheets',async t => {

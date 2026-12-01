@@ -4,15 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "build": "node src/build.mjs",
-    "dev": "node src/build.mjs && node src/server.mjs --preview",
+    "dev": "node src/build.mjs && node src/server.mjs",
     "start": "node src/server.mjs",
-    "test": "npm run build && node --test"
-  },
-  "dependencies": {
-    "nodemailer": "^10.6.2"
+    "test": "npm run build && node --test",
+    "enquiries": "node src/enquiries.mjs"
   }
 }

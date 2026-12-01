@@ -115,3 +115,5 @@ header :focus-visible,footer :focus-visible,dialog :focus-visible,[data-assembly
 .mobile-menu::-webkit-scrollbar{display:none}
 html:has(.mobile-menu[open]){overflow:hidden}
 .mobile-consult{white-space:nowrap}
+
+.scroll-progress{position:fixed;z-index:60;inset:0 0 auto;height:3px;transform:scaleX(0);transform-origin:left;background:linear-gradient(to right,#22d3ee,#8b5cf6,#d946ef);box-shadow:0 0 12px rgba(217,70,239,.7);pointer-events:none}
