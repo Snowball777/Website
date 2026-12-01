@@ -11,6 +11,7 @@
     "dev": "node src/build.mjs && node src/server.mjs",
     "start": "node src/server.mjs",
     "test": "npm run build && node --test",
-    "enquiries": "node src/enquiries.mjs"
+    "enquiries": "node src/enquiries.mjs",
+    "enquiries:vercel": "node src/vercel-enquiries.mjs"
   }
 }

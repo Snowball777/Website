@@ -45,7 +45,21 @@ Open http://localhost:3000/. Run `npm test` to rebuild and verify page links, as
 
 The contact form saves valid enquiries to an SQLite database. It does not send email. The default database is `.data/enquiries.sqlite`; set `BLTES_DATA_DIR` to a private, persistent directory when hosting the site. Run `npm run enquiries` on the host to view saved enquiries. Access to the directory and this command must be limited to authorised staff.
 
-The form uses the public Hercules field rules with an independently built local backend. Each hosting instance needs access to the same persistent database; files on temporary or serverless storage can disappear. Back up the database and arrange for staff to check it before accepting live enquiries.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d5c264e716a5888a582e42af9a8f4c93230d047bf2f6d50d59375300e242d948 -->
+
+The form uses the public Hercules field rules with an independently built backend. Local Node hosting uses SQLite. Each hosting instance needs access to the same persistent database; files on temporary or serverless storage can disappear. Back up the database and arrange for staff to check it before accepting live enquiries.
+
+### Vercel
+
+The Vercel build serves the generated `dist` folder and uses a serverless function for enquiries. SQLite cannot provide durable storage on Vercel. For enquiry submissions, create a private Upstash Redis database and set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in the Vercel project environment, then redeploy. The endpoint must be HTTPS and the token must permit read and write access. The form reports that an enquiry could not be saved until storage is configured. It never sends email.
+
+To view Vercel enquiries, run `npm run enquiries:vercel` with the same environment variables in a secure administrator environment, or use the Upstash console to read the `bltes:enquiries` list. These records contain personal information; restrict database access and backups to authorised staff.
+
+If Vercel does not redeploy automatically, check that its Git production branch is `coderabbit/bltes-premium-website-redesign/571e623c`, which is this repository's default branch. Project settings should use the repository root, the Other framework preset, `npm run build` as the build command and `dist` as the output directory.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
