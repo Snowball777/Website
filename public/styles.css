@@ -105,15 +105,61 @@ header :focus-visible,footer :focus-visible,dialog :focus-visible,[data-assembly
 .enquiry-confirmation-actions .email-draft{display:inline-flex;align-items:center;gap:7px;margin-top:0}
 
 @media(prefers-reduced-motion:no-preference){
-  [data-brand-orbit]>div:nth-child(3){animation:brand-orbit 48s linear infinite}
-  [data-brand-orbit]>div:nth-child(4),[data-brand-orbit]>div:nth-child(5){animation:brand-orbit 28s linear infinite}
-  [data-brand-orbit]>img{animation:brand-float 6s ease-in-out infinite}
+  [data-brand-orbit]>div:nth-child(3){animation:brand-orbit 60s linear infinite}
+  [data-brand-orbit]>div:nth-child(4){animation:brand-orbit 14s linear infinite reverse}
+  [data-brand-orbit]>div:nth-child(5){animation:brand-orbit 10s linear infinite}
+  [data-brand-orbit]>div:first-child{animation:brand-glow 5s ease-in-out infinite}
+  [data-brand-orbit]>div:nth-child(2){animation:brand-glow 6s ease-in-out infinite reverse}
+  [data-brand-orbit]>img{animation:brand-float 7s ease-in-out infinite}
 }
 @keyframes brand-orbit{to{transform:rotate(360deg)}}
-@keyframes brand-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes brand-glow{0%,100%{scale:1;opacity:.6}50%{scale:1.08;opacity:.85}}
+@keyframes brand-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px) rotate(1.5deg)}}
 .mobile-menu{scrollbar-width:none}
 .mobile-menu::-webkit-scrollbar{display:none}
 html:has(.mobile-menu[open]){overflow:hidden}
 .mobile-consult{white-space:nowrap}
 
 .scroll-progress{position:fixed;z-index:60;inset:0 0 auto;height:3px;transform:scaleX(0);transform-origin:left;background:linear-gradient(to right,#22d3ee,#8b5cf6,#d946ef);box-shadow:0 0 12px rgba(217,70,239,.7);pointer-events:none}
+
+.marquee-track{display:flex;width:max-content}
+.marquee-group{flex:none;padding-inline-end:2.5rem}
+.marquee-toggle{position:absolute;inset:0 0 0 auto;display:grid;place-items:center;width:42px;background:#533664;color:#fff;cursor:pointer}
+.marquee-toggle:focus-visible{outline-color:#fff;outline-offset:-4px}
+.marquee-toggle span{display:block;width:10px;height:12px;border-inline:3px solid currentColor}
+[data-marquee][data-paused] .marquee-toggle span{width:0;height:0;border:6px solid transparent;border-left:9px solid currentColor;border-right:0}
+.assembly-visual{aspect-ratio:720/520}
+.assembly-visual>[data-valve-live]{position:absolute;inset:0;width:100%;height:100%}
+
+@media(prefers-reduced-motion:no-preference){
+  .marquee-track{animation:marquee 40s linear infinite paused}
+  [data-marquee][data-in-view]:not([data-paused]) .marquee-track{animation-play-state:running}
+  [data-hero-photo]{animation:hero-zoom 2.4s cubic-bezier(.22,1,.36,1) both}
+  [data-hero-enter]{animation:hero-enter 1s cubic-bezier(.22,1,.36,1) both}
+  [data-hero-enter]:nth-child(2){animation-delay:.09s}
+  [data-hero-enter]:nth-child(3){animation-delay:.17s}
+  [data-hero-enter]:nth-child(4){animation-delay:.24s}
+  [data-hero-enter]:nth-child(5){animation-delay:.3s}
+  [data-hero-scan]{animation:hero-scan 6s linear infinite}
+  [data-hero-arrow]{animation:hero-arrow 2s ease-in-out infinite}
+}
+@media(prefers-reduced-motion:reduce){.marquee-toggle{display:none}}
+@keyframes marquee{to{transform:translateX(-50%)}}
+@keyframes hero-zoom{from{transform:scale(1.12)}}
+@keyframes hero-enter{from{transform:translateY(28px)}}
+@keyframes hero-scan{from{transform:translateY(-10vh)}to{transform:translateY(100vh)}}
+@keyframes hero-arrow{50%{transform:translateY(8px)}}
+
+.cursor-glow{display:none;position:fixed;inset:0 auto auto 0;z-index:55;width:420px;aspect-ratio:1;pointer-events:none;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle,#d946ef29 0%,#22d3ee14 40%,transparent 70%);transition:opacity .3s}
+@media(pointer:fine) and (prefers-reduced-motion:no-preference){.cursor-glow{display:block}.cursor-glow[data-active]{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  body:not(:has([data-home-hero])) main{animation:page-enter .5s ease-out}
+  [data-motion="ring"]{animation:brand-orbit var(--motion-duration,60s) linear infinite;animation-direction:var(--motion-direction,normal)}
+  [data-motion="particles"]>span{animation:motion-particle var(--motion-duration,8s) ease-in-out infinite}
+  [data-motion="line"]>div{animation:motion-line 5s ease-in-out infinite}
+  [data-motion]:not([data-in-view]),[data-motion]:not([data-in-view])>*{animation-play-state:paused}
+  [data-motion="scan-rail"][data-in-view]>[data-hero-scan]{animation-play-state:running}
+}
+@keyframes page-enter{from{transform:translateY(10px)}}
+@keyframes motion-particle{0%,100%{transform:none;opacity:.2}50%{transform:translateY(-40px);opacity:.9}}
+@keyframes motion-line{from{transform:translateX(-100%)}to{transform:translateX(300%)}}

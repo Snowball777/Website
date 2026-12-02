@@ -13,5 +13,11 @@
     "test": "npm run build && node --test",
     "enquiries": "node src/enquiries.mjs",
     "enquiries:vercel": "node src/vercel-enquiries.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

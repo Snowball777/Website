@@ -125,6 +125,14 @@ test('the home assembly has a static fallback and serves all nine local WebP fra
   const url = await start(t);
   const home = await (await fetch(url+'/')).text();
   assert.match(home,/<figure[^>]*aria-label="Conceptual 3D rendering/);
+  const scene = home.match(/data-scene-src="([^"]+)"/)?.[1];
+  assert.match(scene,/^\/assets\/valve-scene-[a-f0-9]{12}\.js$/);
+  assert.ok(!home.match(/<(?:script|link)[^>]+valve-scene-/),'the 3D bundle must not load on page entry');
+  const bundle = await fetch(url+scene);
+  assert.equal(bundle.status,200);
+  assert.match(bundle.headers.get('content-type'),/javascript/);
+  assert.ok((await bundle.arrayBuffer()).byteLength < 650_000);
+  assert.match(home,/data-marquee/);
   assert.match(home,/src="\/media\/valve-poster\.webp"/);
   assert.match(home,/<canvas[^>]*hidden=""/);
   const sizes = await Promise.all(Array.from({length:9},async (_,index) => {

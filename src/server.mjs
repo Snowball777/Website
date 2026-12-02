@@ -23,7 +23,7 @@ export function createSiteServer({store = createEnquiryStore(':memory:')} = {}) 
         return;
       }
       let code = 200, file;
-      const asset = /^\/(?:media|fonts)\/[A-Za-z0-9._-]+$/.test(pathname) || ['/styles.css','/reference.css','/site.js','/enquiry.js'].includes(pathname);
+      const asset = /^\/assets\/(?:valve-scene-[a-f0-9]{12}\.js|three-license\.txt)$/.test(pathname) || /^\/(?:media|fonts)\/[A-Za-z0-9._-]+$/.test(pathname) || ['/styles.css','/reference.css','/site.js','/enquiry.js'].includes(pathname);
       if (asset) file = pathname.slice(1);
       else if (/^\/(?:[a-z-]+\/?)?$/.test(pathname)) file = pathname.slice(1).replace(/\/$/,'') + '/index.html';
       if (file?.startsWith('/')) file = file.slice(1);

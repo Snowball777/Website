@@ -1,3 +1,4 @@
+import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +28,7 @@ function document(title,description,slug,body) {
 <title>${escape(title)}</title><meta name="description" content="${escape(description)}"><meta name="theme-color" content="#031119">${indexable && slug !== null ? '' : '<meta name="robots" content="noindex, nofollow">'}
 <link rel="icon" href="/media/favicon.png"><link rel="stylesheet" href="${cache['reference.css']}"><link rel="stylesheet" href="${cache['styles.css']}"><script type="module" src="${cache['site.js']}"></script>
 </head><body><a class="skip-link" href="#main">Skip to content</a>
-<div class="scroll-progress" aria-hidden="true"></div><div class="relative isolate flex min-h-screen flex-col overflow-x-clip">${background}${active(header,slug)}${active(mobile,slug)}<main id="main" tabindex="-1" class="flex-1">${body}</main>${active(footer,slug)}</div>
+<div class="scroll-progress" aria-hidden="true"></div><div class="cursor-glow" aria-hidden="true"></div><div class="relative isolate flex min-h-screen flex-col overflow-x-clip">${background}${active(header,slug)}${active(mobile,slug)}<main id="main" tabindex="-1" class="flex-1">${body}</main>${active(footer,slug)}</div>
 </body></html>`;
 }
 
@@ -36,11 +37,20 @@ const credits = simple('Photo credits',`<p>Industrial photography follows the <a
 
 await rm(out,{recursive:true,force:true});
 await cp(root + 'public',out,{recursive:true});
+const {outputFiles:[scene]} = await build({
+  entryPoints:[root + 'src/valve-scene.js'],bundle:true,format:'esm',target:'es2020',
+  minify:true,legalComments:'inline',write:false
+});
+const sceneHash = createHash('sha256').update(scene.contents).digest('hex').slice(0,12);
+const scenePath = `/assets/valve-scene-${sceneHash}.js`;
+await mkdir(out+'/assets',{recursive:true});
+await writeFile(out+scenePath,scene.contents);
+await cp(root+'node_modules/three/LICENSE',out+'/assets/three-license.txt');
 for (const [slug,[title,description]] of Object.entries(metadata)) {
   const dir = out + (slug ? '/' + slug : '');
   await mkdir(dir,{recursive:true});
   const body = await load((slug||'index')+'.html');
-  await writeFile(dir+'/index.html',document(title,description,slug,slug ? body : body.replace('data-assembly=""',`data-assembly="" data-frame-version="${frameHash}"`)));
+  await writeFile(dir+'/index.html',document(title,description,slug,slug ? body : body.replace('data-assembly=""',`data-assembly="" data-frame-version="${frameHash}" data-scene-src="${scenePath}"`)));
 }
 await mkdir(out+'/photo-credits',{recursive:true});
 await writeFile(out+'/photo-credits/index.html',document('Photography Credits | BLTES Group','Image sources and design references for the BLTES Group website.','photo-credits',credits));

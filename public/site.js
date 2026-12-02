@@ -98,6 +98,54 @@ if (!motion.matches && 'IntersectionObserver' in window) {
   });
 }
 
+if ('IntersectionObserver' in window) {
+  const decorationObserver = new IntersectionObserver(entries => {
+    entries.forEach(({target,isIntersecting}) => target.toggleAttribute('data-in-view',isIntersecting));
+  });
+  document.querySelectorAll('[data-motion]').forEach((node,i) => {
+    if (node.dataset.motion === 'ring') {
+      node.style.setProperty('--motion-duration',`${[56,68,74][i%3]}s`);
+      if (i%2) node.style.setProperty('--motion-direction','reverse');
+    }
+    if (node.dataset.motion === 'particles') [...node.children].forEach((particle,i) => {
+      particle.style.setProperty('--motion-duration',`${6+(i%5)*1.5}s`);
+      particle.style.animationDelay = `${(i%7)*.6}s`;
+    });
+    // The scanning line starts off screen, so observe its containing rail.
+    const area = node.dataset.motion === 'scan' ? node.parentElement : node;
+    if (area!==node) area.setAttribute('data-motion','scan-rail');
+    decorationObserver.observe(area);
+  });
+}
+
+const cursorGlow = document.querySelector('.cursor-glow');
+if (cursorGlow) {
+  let glowFrame = 0;
+  const cursorMotion = matchMedia('(pointer:fine) and (prefers-reduced-motion:no-preference)');
+  addEventListener('pointermove',event => {
+    if (!cursorMotion.matches || glowFrame) return;
+    glowFrame = requestAnimationFrame(() => {
+      glowFrame = 0;
+      cursorGlow.style.transform = `translate3d(${event.clientX}px,${event.clientY}px,0) translate(-50%,-50%)`;
+      cursorGlow.toggleAttribute('data-active', event.target instanceof Element && !event.target.closest('#assembly,dialog'));
+    });
+  },{passive:true});
+  document.documentElement.addEventListener('pointerleave',() => cursorGlow.removeAttribute('data-active'));
+}
+
+const movingText = document.querySelector('[data-marquee]');
+if (movingText && 'IntersectionObserver' in window) {
+  const toggle = movingText.querySelector('button');
+  toggle.hidden = false;
+  new IntersectionObserver(([entry]) => {
+    movingText.toggleAttribute('data-in-view',entry.isIntersecting);
+  }).observe(movingText);
+  toggle.addEventListener('click',() => {
+    const paused = movingText.toggleAttribute('data-paused');
+    toggle.setAttribute('aria-pressed',String(paused));
+  });
+}
+
 const gallery = document.querySelector('.product-gallery');
 if (gallery) {
   const image = gallery.querySelector('img');
@@ -135,7 +183,13 @@ if (specialities) {
     image.src = next.src;
     image.alt = button.dataset.title;
     caption.textContent = button.dataset.title;
-    count.textContent = String(index+1).padStart(2,'0')+' / 05';
+    count.textContent = `${String(index+1).padStart(2,'0')} / ${String(buttons.length).padStart(2,'0')}`;
+    if (!motion.matches && typeof image.animate === 'function') {
+      image.getAnimations().forEach(effect => effect.cancel());
+      image.animate([{opacity:0,transform:'scale(1.08)'},{opacity:1,transform:'scale(1)'}],{
+        duration:700,easing:'ease-out'
+      });
+    }
   }));
 }
 
@@ -159,6 +213,40 @@ if (assembly && 'IntersectionObserver' in window) {
   const poster = figure.querySelector('img');
   const canvas = figure.querySelector('canvas');
   const paint = canvas.getContext('2d');
+  const liveCanvas = figure.querySelector('[data-valve-live]');
+  let live, loadingScene = false, unavailable = false;
+
+  function useSequence() {
+    unavailable = true;
+    live?.dispose();
+    live = undefined;
+    liveCanvas.hidden = true;
+    if (canvas.hidden) poster.hidden = false;
+    previousFrame = -1;
+    schedule();
+  }
+
+  liveCanvas.addEventListener('webglcontextlost',useSequence);
+
+  async function prepareScene() {
+    if (live || loadingScene || unavailable || motion.matches) return;
+    loadingScene = true;
+    try {
+      const context = liveCanvas.getContext('webgl2',{alpha:true,antialias:true,
+        powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
+      if (!context || !assembly.dataset.sceneSrc) {
+        useSequence();
+        return;
+      }
+      const {createValveScene} = await import(assembly.dataset.sceneSrc);
+      if (!unavailable) live = createValveScene(liveCanvas,context);
+    } catch {
+      useSequence();
+    } finally {
+      loadingScene = false;
+      schedule();
+    }
+  }
   const title = assembly.querySelector('[data-assembly-title]');
   const detail = assembly.querySelector('[data-assembly-detail]');
   const label = assembly.querySelector('[data-assembly-label]');
@@ -212,31 +300,44 @@ if (assembly && 'IntersectionObserver' in window) {
     const p = Math.min(1,Math.max(0,-assembly.getBoundingClientRect().top/distance));
     const frame = Math.round(p*(frameCount-1));
     const sheet = Math.floor(frame/tilesPerSheet);
-    load(sheet);
-    load(sheet+1);
-    load(sheet-1);
-    for (const key of images.keys()) if (Math.abs(key-sheet) > 1) images.delete(key);
-    const current = images.get(sheet);
-    if (current?.failed) {
-      canvas.hidden = true;
-      poster.hidden = false;
-      previousFrame = -1;
-      return;
+    let rendered = false;
+    if (live) {
+      try { rendered = live.render(p,figure.clientWidth,figure.clientHeight); }
+      catch { useSequence(); }
+      if (rendered) {
+        liveCanvas.hidden = false;
+        canvas.hidden = poster.hidden = true;
+        assembly.dataset.frame = String(frame);
+      } else if (live) useSequence();
     }
-    if (!current?.ready) return;
-    if (frame !== previousFrame) {
-      const tile = frame%tilesPerSheet;
-      const {width,height} = canvas;
-      paint.clearRect(0,0,width,height);
-      paint.drawImage(current.img,(tile%tilesPerRow)*width,Math.floor(tile/tilesPerRow)*height,width,height,0,0,width,height);
-      canvas.hidden = false;
-      poster.hidden = true;
-      assembly.dataset.frame = String(frame);
-      previousFrame = frame;
+    if (!rendered && paint && !loadingScene) {
+      load(sheet);
+      load(sheet+1);
+      load(sheet-1);
+      for (const key of images.keys()) if (Math.abs(key-sheet) > 1) images.delete(key);
+      const current = images.get(sheet);
+      if (current?.failed) {
+        canvas.hidden = true;
+        poster.hidden = false;
+        previousFrame = -1;
+      } else if (current?.ready && frame !== previousFrame) {
+        const tile = frame%tilesPerSheet;
+        const {width,height} = canvas;
+        paint.clearRect(0,0,width,height);
+        paint.drawImage(current.img,(tile%tilesPerRow)*width,Math.floor(tile/tilesPerRow)*height,width,height,0,0,width,height);
+        canvas.hidden = false;
+        poster.hidden = true;
+        assembly.dataset.frame = String(frame);
+        previousFrame = frame;
+      }
     }
     const chapter = chapters.findIndex(([end]) => p <= end);
     if (chapter !== previousChapter) {
       changeChapter(chapter);
+      if (previousChapter !== -1) title.parentElement.animate?.(
+        [{opacity:.2,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],
+        {duration:350,easing:'ease-out'}
+      );
       previousChapter = chapter;
     }
     const amount = Math.round(p*100);
@@ -248,14 +349,18 @@ if (assembly && 'IntersectionObserver' in window) {
   }
 
   function configureMotion() {
-    const running = Boolean(paint && !motion.matches);
+    const running = !motion.matches;
     assembly.toggleAttribute('data-animated',running);
-    if (running) schedule();
+    if (running) {
+      if (near) prepareScene();
+      schedule();
+    }
     else {
       if (animation) cancelAnimationFrame(animation);
       animation = 0;
       previousFrame = previousPercent = previousChapter = -1;
       images.clear();
+      liveCanvas.hidden = true;
       canvas.hidden = true;
       poster.hidden = false;
       delete assembly.dataset.frame;
@@ -270,8 +375,9 @@ if (assembly && 'IntersectionObserver' in window) {
 
   new IntersectionObserver(([entry]) => {
     near = entry.isIntersecting;
+    if (near) prepareScene();
     schedule();
-  },{rootMargin:'400px 0px'}).observe(assembly);
+  },{rootMargin:'600px 0px'}).observe(assembly);
   addEventListener('scroll',schedule,{passive:true});
   addEventListener('resize',schedule,{passive:true});
   motion.addEventListener('change',configureMotion);
